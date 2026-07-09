@@ -1,0 +1,109 @@
+/* Stealth Matte Dark Mode theme styles */
+
+/* Global container configuration override */
+.stApp {
+    background-color: #121212 !important;
+    color: #E0E0E0 !important;
+}
+
+/* Base typography elements coloring */
+h1, h2, h3, h4, h5, h6, p, label, span {
+    color: #E0E0E0 !important;
+    font-family: 'Inter', -apple-system, system-ui, sans-serif !important;
+}
+
+/* Metric styling overrides */
+div[data-testid="stMetric"] {
+    background-color: #1E1E1E !important;
+    border: 1px solid #2D2D2D !important;
+    border-radius: 8px !important;
+    padding: 15px !important;
+}
+
+/* Custom stealth card structural definition */
+.stealth-card {
+    background-color: #1E1E1E;
+    border: 1px solid #2D2D2D;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+.stealth-card-header {
+    font-weight: 600;
+    font-size: 1.05rem;
+    margin-bottom: 12px;
+    color: #FFFFFF !important;
+    display: flex;
+    align-items: center;
+}
+
+/* Input Area overrides */
+textarea, input, div[data-baseweb="textarea"], div[data-baseweb="input"] {
+    background-color: #1E1E1E !important;
+    color: #E0E0E0 !important;
+    border: 1px solid #2D2D2D !important;
+    border-radius: 6px !important;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+/* Active field focus state */
+textarea:focus, input:focus, 
+div[data-baseweb="textarea"]:focus-within, div[data-baseweb="input"]:focus-within {
+    border-color: #4A4A4A !important;
+    box-shadow: 0 0 5px rgba(224, 224, 224, 0.05) !important;
+}
+
+/* Dropdown component adjustments */
+div[data-baseweb="select"] {
+    background-color: #1E1E1E !important;
+    border: 1px solid #2D2D2D !important;
+}
+
+/* Standard alerts override */
+.stAlert {
+    background-color: #1E1E1E !important;
+    border: 1px solid #2D2D2D !important;
+    color: #E0E0E0 !important;
+}
+
+/* System logic list structures */
+ul {
+    margin-left: 15px;
+    padding-left: 5px;
+}
+
+/* Badge tags configuration matching audit status results */
+.audit-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border-radius: 4px;
+    margin-right: 10px;
+    text-transform: uppercase;
+}
+
+.badge-verified {
+    background-color: #123e2a !important;
+    color: #79dfad !important;
+    border: 1px solid #1f6445;
+}
+
+.badge-unverified {
+    background-color: #4b361a !important;
+    color: #ffca85 !important;
+    border: 1px solid #6b4d24;
+}
+
+.badge-disproved {
+    background-color: #4a1919 !important;
+    color: #ff9e9e !important;
+    border: 1px solid #732a2a;
+}
+
+.badge-norecords {
+    background-color: #2b2b2b !important;
+    color: #aaaaaa !important;
+    border: 1px solid #3d3d3d;
+}
