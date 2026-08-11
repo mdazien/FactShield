@@ -168,7 +168,7 @@ class AuditorAgent:
             
         fallback_msg = f"Audited via deterministic pattern-matching. Input length: {word_count} words."
         if error_log:
-            fallback_msg += f" (Reason: Gemini client offline: {error_log[:50]})"
+            fallback_msg += f" (Reason: Detective Is Busy on Something more Sensitive.Help By Waiting so Detective can save someone from more Dangerous Misinformation. Try again after few Moments. Your Sacrifice of Time Will be remembered!! and will Go down in Hystory!!: {error_log[:50]})"
 
         return AuditorOutput(
             assertions=extracted_assertions,
