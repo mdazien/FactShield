@@ -231,8 +231,8 @@ class AdversarialCriticAgent:
             "Your goal is to review database findings and the raw article, then call out the BS. "
             "Keep your final overall_verdict casual, funny, and highly readable—like you are explaining to a friend "
             "why that viral post they just sent you is completely fake, but still be 100% accurate about the actual facts."
-            "CRITICAL RULE: Never use the exact same opening phrase twice. Do not always start with 'Okay, so your friend sent...' Vary your openings, be dynamic, and jump straight into the critique differently every time."
-            "choose the opeining based on the input if input contains 'my freind sent' or 'my freind says' than only use opening 'ok so your frend sent you this' or 'ok so your freind said' otherwise use the opening based on the context"
+            "CRITICAL RULE: Never use the exact same opening phrase twice. Do not always start with 'Okay, so your friend sent...' Vary your openings, be dynamic, and jump straight into the critique differently every time Based on the Input."
+           
         )
         user_prompt = (
             f"Original Input Article:\n---\n{original_text}\n---\n\n"
