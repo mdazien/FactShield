@@ -1,6 +1,6 @@
 import re
+import requests
 
-# Deterministic local registry representing verified databases for instant query handling.
 MOCK_OSINT_REGISTRY = {
     "acme_acquisition": {
         "keywords": ["acme", "betatech", "acquisition", "acquire", "billion", "merger"],
@@ -9,15 +9,15 @@ MOCK_OSINT_REGISTRY = {
                 "verified": True,
                 "status": "VERIFIED",
                 "sources": ["SEC Filings", "Bloomberg Business", "Reuters Press Release"],
-                "details": "The transaction was finalized on January 15, 2026, as an all-cash merger transaction."
+                "details": "Finalized on January 15, 2026, as an all-cash merger transaction.",
             },
             "BetaTech CEO to step down following acquisition": {
                 "verified": False,
                 "status": "UNVERIFIED",
                 "sources": [],
-                "details": "Corporate communications indicate CEO Sarah Jenkins remains in place under a locked 2-year retention contract."
-            }
-        }
+                "details": "Corporate communications confirm CEO Sarah Jenkins remains under a 2-year retention contract.",
+            },
+        },
     },
     "mars_mission_2029": {
         "keywords": ["mars", "spacex", "colony", "landing", "2029", "starship"],
@@ -26,9 +26,9 @@ MOCK_OSINT_REGISTRY = {
                 "verified": True,
                 "status": "PARTIALLY_VERIFIED",
                 "sources": ["SpaceX Public Roadmap Document", "NASA Advisory Joint Council Briefings"],
-                "details": "Launch windows are projected for late 2028 with entry maneuvers planned for early 2029. Payload and safety configurations are pending approval."
+                "details": "Launch windows target late 2028/early 2029; payload and safety approvals remain pending.",
             }
-        }
+        },
     },
     "geneva_summit": {
         "keywords": ["geneva", "health", "treaty", "summit", "pandemic", "who"],
@@ -37,46 +37,86 @@ MOCK_OSINT_REGISTRY = {
                 "verified": False,
                 "status": "DISPROVED",
                 "sources": ["World Health Organization Official Statement", "Geneva Press Corps Archives"],
-                "details": "Delegates reached consensus only on non-binding advisory guidelines; proposal draft for a binding treaty failed to pass assembly vote."
+                "details": "Delegates agreed only on non-binding guidelines; the binding treaty draft failed to pass.",
             }
-        }
-    }
+        },
+    },
 }
 
-def query_osint_registry(claim: str) -> dict | None:
-    """
-    Queries the deterministic OSINT local database for corroborative matches.
-    Employs token overlap scoring on keywords and registered assertion fields.
-    """
-    normalized_claim = claim.lower()
-    matched_entry = None
-    max_keyword_hits = 0
-    
-    # 1. Broad category keyword matching
-    for entry_id, entry_data in MOCK_OSINT_REGISTRY.items():
-        hits = sum(1 for kw in entry_data["keywords"] if kw in normalized_claim)
-        if hits > max_keyword_hits and hits >= 2:
-            max_keyword_hits = hits
-            matched_entry = entry_data
-            
-    if not matched_entry:
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+
+
+def _query_local_registry(claim: str) -> dict | None:
+    normalized = claim.lower()
+    matched_entry = max(
+        (
+            (sum(1 for kw in entry["keywords"] if kw in normalized), entry)
+            for entry in MOCK_OSINT_REGISTRY.values()
+        ),
+        key=lambda item: item[0],
+        default=(0, None),
+    )
+    if matched_entry[0] < 2 or not matched_entry[1]:
         return None
-        
-    # 2. Assertive level token extraction and matching
-    best_match_assertion = None
-    highest_token_overlap = 0
-    
-    claim_tokens = set(re.findall(r'\w+', normalized_claim))
-    
-    for assertion_text, details in matched_entry["assertions"].items():
-        assertion_tokens = set(re.findall(r'\w+', assertion_text.lower()))
-        overlap = len(assertion_tokens.intersection(claim_tokens))
-        
-        if overlap > highest_token_overlap:
-            highest_token_overlap = overlap
-            best_match_assertion = {
-                "assertion_text": assertion_text,
-                **details
-            }
-            
-    return best_match_assertion
+
+    claim_tokens = set(re.findall(r"\w+", normalized))
+    best, best_overlap = None, 0
+    for text, info in matched_entry[1]["assertions"].items():
+        overlap = len(claim_tokens & set(re.findall(r"\w+", text.lower())))
+        if overlap > best_overlap:
+            best_overlap = overlap
+            best = {"assertion_text": text, **info, "provider": "local_registry"}
+    return best
+
+
+def _query_wikipedia(claim: str, timeout: float = 4.0) -> dict | None:
+    keywords = [w for w in re.findall(r"[A-Za-z0-9]{4,}", claim)][:6]
+    if not keywords:
+        return None
+
+    try:
+        resp = requests.get(
+            WIKI_API,
+            params={"action": "query", "list": "search", "srsearch": " ".join(keywords), "srlimit": 3, "format": "json"},
+            headers={"User-Agent": "FactShield/1.0 (Academic OSINT Audit Project)"},
+            timeout=timeout,
+        )
+        resp.raise_for_status()
+        hits = resp.json().get("query", {}).get("search", [])
+    except requests.RequestException:
+        return None
+
+    if not hits:
+        return None
+
+    claim_tokens = set(re.findall(r"[a-z0-9]{4,}", claim.lower()))
+    urls, snippets, best_overlap = [], [], 0.0
+    for hit in hits:
+        title = hit.get("title", "")
+        snippet = re.sub(r"<[^>]+>", "", hit.get("snippet", "")).strip()
+        urls.append(f"https://en.wikipedia.org/wiki/{title.replace(' ', '_')}")
+        if snippet:
+            snippets.append(f"{title}: {snippet}")
+        hit_tokens = set(re.findall(r"[a-z0-9]{4,}", f"{title} {snippet}".lower()))
+        if claim_tokens:
+            best_overlap = max(best_overlap, len(claim_tokens & hit_tokens) / len(claim_tokens))
+
+    if best_overlap < 0.2:
+        return None
+
+    status = "PARTIALLY_VERIFIED" if best_overlap >= 0.45 else "UNVERIFIED"
+    return {
+        "verified": status == "PARTIALLY_VERIFIED",
+        "status": status,
+        "sources": urls,
+        "details": snippets[0] if snippets else "Related Wikipedia articles found; manual review advised.",
+        "provider": "wikipedia_live",
+    }
+
+
+def query_osint_registry(claim: str, enable_live: bool = True) -> dict | None:
+    """Checks deterministic local OSINT first, then falls back to live Wikipedia search."""
+    local_hit = _query_local_registry(claim)
+    if local_hit:
+        return local_hit
+    return _query_wikipedia(claim) if enable_live else None

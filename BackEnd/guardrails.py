@@ -1,63 +1,42 @@
 import re
 
+REJECTION_MSG = (
+    "Aborting pipeline. Input looks like keyboard mashing, spam, or gibberish. "
+    "Try pasting a real news snippet or article."
+)
+
+
+def _reject(reason: str) -> dict:
+    return {"status": "rejected", "reason": reason, "message": REJECTION_MSG}
+
+
 def analyze_input_integrity(text: str) -> dict:
-    """
-    Validates input text for length constraints, character repetition patterns, 
-    and anomalous lexical (vowel-to-consonant) distribution ratios to filter out gibberish.
-    """
-    stripped_text = text.strip()
-    
-    # 1. Volumetric gate (fail strings under 40 characters)
-    if len(stripped_text) < 40:
-        return {
-            "status": "rejected",
-            "reason": "Length below minimal threshold of 40 characters.",
-            "message": "Aborting pipeline. Our system detected what appears to be a cat walking across your keyboard, or absolute gibberish. Try pasting an actual article."
-        }
-    
-    # 2. Character spam monitor (catch strings of 6+ repeated characters)
-    spam_pattern = re.compile(r'(.)\1{5,}')
-    if spam_pattern.search(stripped_text):
-        return {
-            "status": "rejected",
-            "reason": "Repeated character pattern (spam sequence) detected.",
-            "message": "Aborting pipeline. Our system detected what appears to be a cat walking across your keyboard, or absolute gibberish. Try pasting an actual article."
-        }
-    
-    # 3. Lexical Entropy check (Vowel-to-Consonant Distribution Ratio)
-    letters = [char.lower() for char in stripped_text if char.isalpha()]
+    """Pre-LLM gate checking length, spam repetition, and lexical entropy."""
+    cleaned = text.strip()
+    if len(cleaned) < 40:
+        return _reject("Length below minimal threshold of 40 characters.")
+
+    if re.search(r"(.)\1{5,}", cleaned):
+        return _reject("Repeated character pattern (spam sequence) detected.")
+
+    letters = [c.lower() for c in cleaned if c.isalpha()]
     if not letters:
-        return {
-            "status": "rejected",
-            "reason": "Input text contains no alphabetic characters.",
-            "message": "Aborting pipeline. Our system detected what appears to be a cat walking across your keyboard, or absolute gibberish. Try pasting an actual article."
-        }
-    
-    vowels_set = set("aeiou")
-    v_count = sum(1 for char in letters if char in vowels_set)
-    c_count = len(letters) - v_count
-    
-    # Handle mathematical boundary
-    ratio = v_count / c_count if c_count > 0 else float('inf')
-    
-    # Calculate density relative to punctuation and whitespace
-    letter_density = len(letters) / len(stripped_text)
-    
-    # Natural languages consistently fall between a specific 0.15 and 4.0 ratio.
-    # We also verify that at least 35% of the payload consists of readable characters.
-    if ratio < 0.15 or ratio > 4.0 or letter_density < 0.35:
-        return {
-            "status": "rejected",
-            "reason": f"Anomalous lexical distribution. Ratio: {ratio:.2f}, Density: {letter_density:.2f}",
-            "message": "Aborting pipeline. Our system detected what appears to be a cat walking across your keyboard, or absolute gibberish. Try pasting an actual article."
-        }
-    
+        return _reject("Input text contains no alphabetic characters.")
+
+    vowels = sum(1 for c in letters if c in "aeiou")
+    consonants = len(letters) - vowels
+    ratio = vowels / consonants if consonants > 0 else float("inf")
+    density = len(letters) / len(cleaned)
+
+    if ratio < 0.15 or ratio > 4.0 or density < 0.35:
+        return _reject(f"Anomalous lexical distribution (ratio={ratio:.2f}, density={density:.2f}).")
+
     return {
         "status": "passed",
         "message": "Input passed integrity checks.",
         "metrics": {
-            "character_count": len(stripped_text),
+            "character_count": len(cleaned),
             "vowel_consonant_ratio": round(ratio, 4),
-            "letter_density": round(letter_density, 4)
-        }
+            "letter_density": round(density, 4),
+        },
     }
