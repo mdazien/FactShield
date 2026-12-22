@@ -11,7 +11,7 @@ def _reject(reason: str) -> dict:
 
 
 def analyze_input_integrity(text: str) -> dict:
-    """Pre-LLM gate checking length, spam repetition, and lexical entropy."""
+    """Pre-LLM gate checking length, spam patterns, word structure, and lexical entropy."""
     cleaned = text.strip()
     if len(cleaned) < 40:
         return _reject("Length below minimal threshold of 40 characters.")
@@ -19,9 +19,18 @@ def analyze_input_integrity(text: str) -> dict:
     if re.search(r"(.)\1{5,}", cleaned):
         return _reject("Repeated character pattern (spam sequence) detected.")
 
+    if re.search(r"(.{2,10})\1{3,}", cleaned.lower()):
+        return _reject("Repeated substring pattern (keyboard mash) detected.")
+
+    if len(cleaned.split()) < 5:
+        return _reject("Input lacks normal word boundaries (fewer than 5 words).")
+
     letters = [c.lower() for c in cleaned if c.isalpha()]
     if not letters:
         return _reject("Input text contains no alphabetic characters.")
+
+    if len(set(letters)) < 6:
+        return _reject("Abnormally low character diversity detected.")
 
     vowels = sum(1 for c in letters if c in "aeiou")
     consonants = len(letters) - vowels
