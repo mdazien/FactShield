@@ -1,9 +1,6 @@
-# Environment & Secrets (NEVER commit .env)
 .env
 .env.*
 !.env.example
-
-# Python Bytecode & Caches
 __pycache__/
 *.py[cod]
 *$py.class
@@ -12,24 +9,16 @@ __pycache__/
 .ruff_cache/
 htmlcov/
 .coverage
-
-# Virtual Environments
 .venv/
 venv/
 env/
 ENV/
-
-# Packaging & Distribution
 build/
 dist/
 *.egg-info/
-
-# IDEs & Editors
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS Files
 .DS_Store
 Thumbs.db
